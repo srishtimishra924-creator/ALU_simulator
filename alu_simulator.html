@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Advanced ALU Simulator</title>
+<style>
+body{
+  margin:0;
+  font-family:Consolas, monospace;
+  background:radial-gradient(circle at top,#0f2027,#000);
+  color:#e0ffff;
+  overflow-x:hidden;
+}
+
+/* Animated Digital Grid Background */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:
+    linear-gradient(rgba(0,255,255,0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,255,0.08) 1px, transparent 1px);
+  background-size:40px 40px;
+  animation:gridMove 20s linear infinite;
+  z-index:-1;
+}
+@keyframes gridMove{
+  from{background-position:0 0,0 0;}
+  to{background-position:400px 400px,400px 400px;}
+}
+
+header{
+  padding:25px;
+  text-align:center;
+  background:linear-gradient(90deg,#00ffff,#002244);
+}
+header h1{margin:0;color:#001;letter-spacing:2px;}
+
+nav button{
+  margin:6px;
+  padding:12px 22px;
+  background:#001a33;
+  border:1px solid #00ffff;
+  color:#00ffff;
+  cursor:pointer;
+  transition:0.3s;
+}
+nav button:hover{background:#00ffff;color:#000;box-shadow:0 0 15px #00ffff;}
+
+section{
+  display:none;
+  padding:30px;
+  opacity:0;
+  transform:translateY(20px);
+  transition:opacity 0.6s ease, transform 0.6s ease;
+}
+section.active{
+  display:block;
+  opacity:1;
+  transform:translateY(0);
+}
+
+select,input{
+  background:#000;
+  color:#00ffff;
+  border:1px solid #00ffff;
+  padding:6px;
+}
+canvas{
+  background:#020b16;
+  border:1px solid #00ffff;
+  margin-top:20px;
+}
+pre{
+  background:#000;
+  border:1px solid #00ffff;
+  padding:15px;
+  overflow:auto;
+  max-height:420px;
+}
+
+/* Glowing ALU Logo */
+.alu-logo{
+  font-size:96px;
+  font-weight:bold;
+  color:#00ffff;
+  letter-spacing:8px;
+  text-shadow:0 0 10px #00ffff,0 0 30px #00ffff,0 0 60px #00ffff;
+  animation:glowPulse 2.5s infinite alternate;
+  margin-bottom:25px;
+}
+@keyframes glowPulse{
+  from{text-shadow:0 0 10px #00ffff;}
+  to{text-shadow:0 0 40px #00ffff,0 0 80px #00ffff;}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Advanced ALU Simulator</h1>
+<nav>
+<button onclick="show('intro')">Welcome</button>
+<button onclick="show('task')">ALU Task</button>
+<button onclick="show('advanced')">Advanced Features</button>
+<button onclick="show('login')">Login</button>
+</nav>
+</header>
+
+<section id="intro" class="active">
+  <div style="display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:65vh;text-align:center;">
+    <div class="alu-logo">ALU</div>
+    <h2 style="font-size:48px;color:#00ffff;letter-spacing:2px;">WELCOME</h2>
+    <p style="max-width:950px;font-size:18px;line-height:1.8;color:#e0ffff;margin-top:20px;">
+      This website demonstrates a professional-grade <b>4-bit / 8-bit Arithmetic Logic Unit (ALU)</b> with
+      <b>waveform visualization</b>, <b>FPGA-style timing analysis</b>, <b>Verilog HDL generation</b>,
+      <b>automatic testbench creation</b>, and <b>digital verification tools</b>. The simulator closely
+      models real processor datapath behavior used in modern VLSI and FPGA architectures.
+    </p>
+  </div>
+</section>
+
+<section id="task">
+<h2>ALU Operation</h2>
+Bits:
+<select id="bits"><option value="4">4-bit</option><option value="8">8-bit</option></select>
+Operation:
+<select id="op"><option value="add">ADD</option><option value="sub">SUB</option><option value="and">AND</option><option value="or">OR</option><option value="xor">XOR</option></select>
+<br><br>
+A: <input id="a" type="number" value="3"> 
+B: <input id="b" type="number" value="2">
+<button onclick="runALU()">Execute</button>
+<pre id="result"></pre>
+<canvas id="signalGraph" width="900" height="320"></canvas>
+</section>
+
+<section id="advanced">
+<h2>Advanced ALU Features</h2>
+<button onclick="generateTruthTable()">Truth Table</button>
+<button onclick="showControl()">Control Signals</button>
+<button onclick="showVerilog()">Verilog HDL</button>
+<button onclick="drawTimingDiagram()">FPGA Timing</button>
+<button onclick="generateTestbench()">Testbench</button>
+<button onclick="showRTL()">RTL View</button>
+<pre id="advancedOutput"></pre>
+<canvas id="timingCanvas" width="900" height="360"></canvas>
+</section>
+
+<section id="login">
+<h2>Login</h2>
+<p>Student / Professor Login (Demo)</p>
+<input placeholder="Username"><br><br>
+<input type="password" placeholder="Password"><br><br>
+<button>Login</button>
+</section>
+
+<script>
+function show(id){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+function runALU(){
+ let a=+aEl.value,b=+bEl.value;let bits=+bitsEl.value;let max=1<<bits;let r;
+ switch(opEl.value){case 'add':r=(a+b)&(max-1);break;case 'sub':r=(a-b)&(max-1);break;case 'and':r=a&b;break;case 'or':r=a|b;break;case 'xor':r=a^b;break;}
+ result.textContent=`Result = ${r}`;
+ drawGraph(a,b,r);
+}
+
+function generateTruthTable(){
+ let bits=+bitsEl.value,op=opEl.value,max=1<<bits;let out=`TRUTH TABLE (${bits}-bit ${op.toUpperCase()})\nA\tB\tOUT\n`;
+ for(let a=0;a<max;a++)for(let b=0;b<max;b++){let r;switch(op){case 'add':r=(a+b)&(max-1);break;case 'sub':r=(a-b)&(max-1);break;case 'and':r=a&b;break;case 'or':r=a|b;break;case 'xor':r=a^b;break;}out+=`${a}\t${b}\t${r}\n`;}
+ advancedOutput.textContent=out;
+}
+
+function drawGraph(a,b,r){
+ let c=signalGraph.getContext('2d');c.clearRect(0,0,900,320);
+ [[a,'#ff79c6','A'],[b,'#8be9fd','B'],[r,'#50fa7b','OUT']].forEach((s,i)=>{
+  c.strokeStyle=s[1];c.beginPath();for(let k=0;k<8;k++){let bit=(s[0]>>k)&1;c.lineTo(100+k*90,90+i*70-bit*30);}c.stroke();c.fillStyle=s[1];c.fillText(s[2],20,90+i*70);
+ });
+}
+
+function drawTimingDiagram(){
+ let ctx=timingCanvas.getContext('2d');ctx.clearRect(0,0,900,360);
+ let sigs=[["CLK","#ff5555"],["A","#50fa7b"],["B","#8be9fd"],["OUT","#f1fa8c"]];
+ sigs.forEach((s,row)=>{ctx.strokeStyle=s[1];ctx.beginPath();for(let t=0;t<8;t++){let lv=(t+row)%2;ctx.lineTo(80+t*100,90+row*70-lv*25);}ctx.stroke();ctx.fillStyle=s[1];ctx.fillText(s[0],20,90+row*70);});
+}
+
+function showVerilog(){advancedOutput.textContent=`module ALU_4bit(input [3:0] A,B,input [2:0] Sel,output reg [3:0] Y,output C,output V);
+always @(*) begin
+ case(Sel)
+ 3'b000:Y=A+B;
+ 3'b001:Y=A-B;
+ 3'b010:Y=A&B;
+ 3'b011:Y=A|B;
+ 3'b100:Y=A^B;
+ endcase
+end
+endmodule`;}
+
+function showControl(){advancedOutput.textContent=`000 ADD\n001 SUB\n010 AND\n011 OR\n100 XOR`;}
+function generateTestbench(){advancedOutput.textContent=`initial begin A=4'd3;B=4'd2;Sel=3'b000;#10;end`;}
+function showRTL(){advancedOutput.textContent=`[ A ]---|\n        |--> ALU --> OUT\n[ B ]---|`;}
+
+const aEl=document.getElementById('a');
+const bEl=document.getElementById('b');
+const bitsEl=document.getElementById('bits');
+const opEl=document.getElementById('op');
+const result=document.getElementById('result');
+const advancedOutput=document.getElementById('advancedOutput');
+</script>
+</body>
+</html>
